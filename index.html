@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" manifest="cache.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PS4 Exploit Host</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+    <main class="wrap">
+        <section class="hero" dir="rtl">
+            <div class="profile-wrapper">
+                <img src="profile.jpg" alt="Rody" class="profile-img">
+                <div class="iraq-flag">🇮🇶</div>
+            </div>
+            <h1 class="hero-title" dir="ltr">Rody</h1>
+            <p class="hero-sub" style="letter-spacing: 2px;">أداة تعديل عراقية</p>
+            <p class="hero-desc">تعديل أجهزة بلايستيشن 4 للإصدارات المدعومة أصبح مسموحاً الآن وبخطوات سهلة جداً بضغطة زر.</p>
+            <div class="hero-badge" dir="ltr">11.00 - 13.00</div>
+        </section>
+
+        <section class="status-panel">
+            <span id="msgs" class="status-text loading">⏳ جاري البدء...</span>
+            <br>
+            <button id="runBtn" class="btn hidden" type="button">▶ تشغيل الآن</button>
+        </section>
+
+        <section class="fw-section">
+            <div class="fw-grid">
+                <div class="fw-card" data-fw="11.00">
+                    <div class="fw-ver">11.00</div>
+                    <span class="fw-chain lapse">Lapse</span>
+                </div>
+                <div class="fw-card" data-fw="11.50">
+                    <div class="fw-ver">11.50</div>
+                    <span class="fw-chain lapse">Lapse</span>
+                </div>
+                <div class="fw-card" data-fw="11.52">
+                    <div class="fw-ver">11.52</div>
+                    <span class="fw-chain lapse">Lapse</span>
+                </div>
+                <div class="fw-card" data-fw="12.00">
+                    <div class="fw-ver">12.00</div>
+                    <span class="fw-chain lapse">Lapse</span>
+                </div>
+                <div class="fw-card" data-fw="12.02">
+                    <div class="fw-ver">12.02</div>
+                    <span class="fw-chain lapse">Lapse</span>
+                </div>
+                <div class="fw-card" data-fw="12.50">
+                    <div class="fw-ver">12.50</div>
+                    <span class="fw-chain poops">Poops</span>
+                </div>
+                <div class="fw-card" data-fw="12.52">
+                    <div class="fw-ver">12.52</div>
+                    <span class="fw-chain poops">Poops</span>
+                </div>
+                <div class="fw-card" data-fw="13.00">
+                    <div class="fw-ver">13.00</div>
+                    <span class="fw-chain poops">Poops</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="foot">
+        <p>Created by Rody • ❤️ Special thanks to all scene developers</p>
+    </footer>
+</div>
+
+<script>
+    var msgs = document.getElementById('msgs');
+    var runBtn = document.getElementById('runBtn');
+
+    function updateStatus(msg, cls) {
+        msgs.innerHTML = msg;
+        msgs.className = 'status-text' + (cls ? ' ' + cls : '');
+    }
+
+    // ========== كشف الفيرموير ==========
+    var uaFull = navigator.userAgent;
+    var match = uaFull.match(/PlayStation 4[ \/](\d+)\.(\d+)/i);
+    var isPS4 = match !== null;
+    var fwVersion = isPS4 ? match[1] + "." + match[2] : "Unknown";
+    var fwNum = 0;
+    var key = null;
+    var bug = null;
+
+    if (match) {
+        key = match[1] + "." + match[2];
+        fwNum = parseInt(match[1], 10) * 100 + parseInt(match[2], 10);
+    }
+
+    if (isPS4) {
+        if (fwNum <= 1202) {
+            bug = "lapse";
+        } else if (fwNum >= 1250) {
+            bug = "poops";
+        }
+    }
+
+    // ========== توجيه مستقر ==========
+    // بدون query string: عنوان الصفحة الهدف يطابق عنوان الكاش بالضبط،
+    // فيعمل التوجيه دون اتصال. كان ?bug=lapse سابقاً يكسر التطابق.
+    var redirected = false;
+    var reloadedOnce = false;
+    var RELOAD_KEY = 'ps4host_reloaded_v1';
+
+    function redirectToRun() {
+        if (redirected || !isPS4 || !bug) return;
+        redirected = true;
+        var target = bug === 'lapse' ? 'run_lapse.html' : 'run_poops.html';
+        updateStatus('🚀 جاري تحميل تعديل ' + (bug === 'lapse' ? 'Lapse' : 'Poops') + '...');
+        window.location.replace(target);
+    }
+
+    // ========== الكاش (AppCache) ==========
+    // سلوك الاستقرار (يقلّل التحمد في المحاولة الأولى):
+    //  - كاش دافئ (noupdate): بدء تلقائي -- هذه هي الحالة المستقرة.
+    //  - كاش بارد (تثبيت أول): لا بدء تلقائي أبداً، نعرض زر ▶ Run now
+    //    حتى لا تتنافس السلسلة مع تنزيل الكاش على ذاكرة WebKit.
+    //  - خطأ كاش: زر فقط (تشغيل عبر الشبكة) -- لا بدء تلقائي.
+    var cacheState = 'unknown';
+    var SAFETY_MS = 30000;
+
+    function showRunButton() {
+        runBtn.className = 'btn';
+    }
+
+    var appCache = window.applicationCache;
+    if (appCache) {
+        appCache.addEventListener('checking', function() {
+            updateStatus('⏳ جاري فحص الكاش...');
+        }, false);
+        appCache.addEventListener('downloading', function() {
+            updateStatus('📥 جاري تثبيت الكاش (الزيارة الأولى)...');
+        }, false);
+        appCache.addEventListener('progress', function(e) {
+            if (e && e.total) {
+                var pct = Math.round((e.loaded / e.total) * 100);
+                updateStatus('📥 جاري التخزين ' + pct + '%...');
+            }
+        }, false);
+        appCache.addEventListener('cached', function() {
+            cacheState = 'cold';
+            updateStatus('✅ تم تثبيت الكاش. اضغط ▶ تشغيل الآن للبدء.', 'success');
+            showRunButton();
+        }, false);
+        appCache.addEventListener('noupdate', function() {
+            cacheState = 'warm';
+            updateStatus('✅ الكاش جاهز -- جاري البدء...', 'success');
+            // مهلة قصيرة حتى يستقر WebKit ثم نبدأ
+            setTimeout(redirectToRun, 600);
+        }, false);
+        appCache.addEventListener('updateready', function() {
+            try { appCache.swapCache(); } catch (e) {}
+            // إعادة تحميل واحدة فقط عند التحديث، ثم نكمل من الكاش الجديد
+            if (!reloadedOnce) {
+                reloadedOnce = true;
+                try { sessionStorage.setItem(RELOAD_KEY, '1'); } catch (e) {}
+                updateStatus('🔄 التحديث جاهز -- جاري إعادة التحميل...');
+                setTimeout(function() { location.reload(); }, 300);
+            } else {
+                cacheState = 'warm';
+                updateStatus('✅ تم تحديث الكاش -- جاري البدء...', 'success');
+                setTimeout(redirectToRun, 600);
+            }
+        }, false);
+        appCache.addEventListener('error', function() {
+            // الكاش فشل (لا اتصال أو الخادم مشغول) -- تشغيل عبر الشبكة بيد المستخدم
+            cacheState = 'error';
+            updateStatus('⚠️ الكاش غير متوفر -- اضغط ▶ تشغيل الآن (عبر الشبكة).');
+            showRunButton();
+        }, false);
+        appCache.addEventListener('obsolete', function() {
+            cacheState = 'error';
+            updateStatus('⚠️ الكاش قديم -- اضغط ▶ تشغيل الآن.');
+            showRunButton();
+        }, false);
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        // تمييز كارت الفيرموير المكتشف
+        if (key) {
+            var cards = document.querySelectorAll('.fw-card');
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].getAttribute('data-fw') === key) {
+                    cards[i].className += ' active';
+                }
+            }
+        }
+
+        if (!isPS4) {
+            updateStatus('⚠️ هذه الصفحة مخصصة لـ PS4 فقط!', 'error');
+            return;
+        }
+
+        if (!bug) {
+            updateStatus('❌ إصدار غير مدعوم: ' + fwVersion, 'error');
+            return;
+        }
+
+        updateStatus('✅ تم اكتشاف إصدار PS4: ' + fwVersion
+            + ' (' + (bug === 'lapse' ? 'Lapse' : 'Poops') + ' chain)');
+
+        // زر تشغيل يدوي متاح دائماً
+        runBtn.className = 'btn';
+        runBtn.addEventListener('click', redirectToRun, false);
+
+        // إن لم يوجد AppCache أصلاً نبدأ مباشرة (وضع شبكة)
+        if (!appCache) {
+            setTimeout(redirectToRun, 400);
+            return;
+        }
+
+        // شبكة أمان: مع كاش بارد/خاطئ لا نبدأ تلقائياً أبداً،
+        // فقط نؤكد ظهور الزر بعد 30 ثانية كحد أقصى
+        setTimeout(function() {
+            if (!redirected) {
+                updateStatus('⏳ الكاش بطيء -- اضغط ▶ تشغيل الآن عندما تكون جاهزاً.');
+                showRunButton();
+            }
+        }, SAFETY_MS);
+    });
+</script>
+</body>
+</html>
